@@ -4,6 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](package.json)
 [![Release](https://img.shields.io/github/v/release/kitepon/repopatch-mcp)](https://github.com/kitepon/repopatch-mcp/releases)
+[![Glama](https://glama.ai/mcp/servers/kitepon/repopatch-mcp/badge)](https://glama.ai/mcp/servers/kitepon/repopatch-mcp)
 
 **Least-privilege write-scoped GitHub MCP server (5 tools) for targeted diff commits on feature branches and draft PRs — no full-file rewrites.**
 
@@ -204,6 +205,10 @@ npm test
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
+## Directory listings
+
+- [Glama MCP Directory](https://glama.ai/mcp/servers/kitepon/repopatch-mcp)
 
 ## License
 

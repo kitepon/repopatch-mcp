@@ -1,0 +1,42 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.kitepon/repopatch-mcp",
+  "title": "RepoPatch",
+  "description": "Write-scoped GitHub MCP server (5 tools) for targeted diff commits on feature branches and draft PRs.",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/kitepon/repopatch-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/kitepon/repopatch-mcp:0.1.0",
+      "runtimeHint": "docker",
+      "transport": {
+        "type": "streamable-http",
+        "url": "http://127.0.0.1:39231/mcp"
+      },
+      "environmentVariables": [
+        {
+          "name": "ALLOWED_REPOS",
+          "description": "Comma-separated allowlist of owner/name or owner/* repositories (empty refuses all)",
+          "isRequired": true,
+          "isSecret": false
+        },
+        {
+          "name": "REPOPATCH_TOKEN_SHA256",
+          "description": "SHA-256 hex digest of the shared Bearer token",
+          "isRequired": true,
+          "isSecret": false
+        },
+        {
+          "name": "GITHUB_TOKEN",
+          "description": "Write-scoped fine-grained PAT (Contents: R/W, Pull requests: R/W)",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
