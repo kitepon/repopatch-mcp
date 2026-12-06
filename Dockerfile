@@ -14,6 +14,8 @@ RUN npm run build
 # --- Runtime image ---
 FROM node:22-alpine AS runtime
 LABEL io.modelcontextprotocol.server.name="io.github.kitepon/repopatch-mcp"
+LABEL org.opencontainers.image.source="https://github.com/kitepon/repopatch-mcp"
+LABEL org.opencontainers.image.licenses="MIT"
 WORKDIR /app
 
 ARG NODE_MIN_VERSION=22.23.4
