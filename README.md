@@ -1,3 +1,9 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/kitepon/repopatch-mcp/main/.github/og.png" width="100%" alt="RepoPatch — a fox artisan inlaying a single glowing golden stone into a side arch by lantern light while the grand main stone viaduct remains untouched">
+  <br>
+  <sub><em>This image represents surgical, branch-isolated repair — inlaying only the exact changed piece for review while the main road stays untouched.</em></sub>
+</p>
+
 # RepoPatch (`repopatch-mcp`)
 
 [![CI](https://github.com/kitepon/repopatch-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/kitepon/repopatch-mcp/actions/workflows/ci.yml)
@@ -6,7 +12,13 @@
 [![Release](https://img.shields.io/github/v/release/kitepon/repopatch-mcp)](https://github.com/kitepon/repopatch-mcp/releases)
 [![Glama](https://glama.ai/mcp/servers/kitepon/repopatch-mcp/badge)](https://glama.ai/mcp/servers/kitepon/repopatch-mcp)
 
+**English** · [日本語](README.ja.md)
+
+[RepoPeek (Read Sibling)](https://github.com/kitepon/repopeek-mcp) · [Tools](docs/tools.md) · [Architecture](docs/architecture.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Releases](https://github.com/kitepon/repopatch-mcp/releases) · [MIT License](LICENSE)
+
 **Least-privilege write-scoped GitHub MCP server (5 tools) for targeted diff commits on feature branches and draft PRs — no full-file rewrites.**
+
+Built and maintained by [Quo](https://x.com/QLyun35332) at [kitepon.dev](https://kitepon.dev/en).
 
 > **Part of the [kitepon](https://kitepon.dev) GitHub MCP pair:**
 > **[RepoPeek](https://github.com/kitepon/repopeek-mcp)** (read-only, 5 tools) + **RepoPatch** (write-scoped diff commits & draft PRs, 5 tools — this repo).
