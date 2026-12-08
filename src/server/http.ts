@@ -13,7 +13,7 @@ import { HttpGitHubClient, type GitHubClient } from '../github/client.js';
 import { registerTools, SERVER_INSTRUCTIONS } from '../tools/register.js';
 import { StoreCipher } from '../utils/store-cipher.js';
 import { accessConfigFromEnv, makeAccessVerifier, type AccessConfig } from './cf-access.js';
-import { mountOAuth, publicOrigin, sha256Hex } from './oauth.js';
+import { mountOAuth, parseAllowedRedirectUris, publicOrigin, sha256Hex } from './oauth.js';
 
 export const DEFAULT_PORT = 39231;
 
@@ -27,6 +27,7 @@ export type HttpAppOptions = {
   oauthStorePath?: string;
   cipher?: StoreCipher;
   access?: AccessConfig;
+  allowedRedirectUris?: string[];
 };
 
 const jsonRpcError = (code: number, message: string) => ({
@@ -66,6 +67,8 @@ export function createHttpApp(options: HttpAppOptions = {}): express.Express {
         const cfg = options.access ?? accessConfigFromEnv(process.env);
         return cfg ? makeAccessVerifier(cfg) : undefined;
       })(),
+      allowedRedirectUris:
+        options.allowedRedirectUris ?? parseAllowedRedirectUris(process.env.REPOPATCH_OAUTH_ALLOWED_REDIRECT_URIS),
     });
   } else if (options.authToken === undefined) {
     console.warn('[repopatch-mcp] WARNING: No REPOPATCH_TOKEN_SHA256 set. The MCP endpoint is completely open!');
@@ -128,8 +131,9 @@ function isDirectRun(): boolean {
 }
 
 if (isDirectRun()) {
-  if (!(process.env.REPOPATCH_TOKEN_SHA256 ?? '').trim()) {
-    console.error('[repopatch-mcp] REPOPATCH_TOKEN_SHA256 is required. Refusing to start unauthenticated.');
+  const tokenSha256 = (process.env.REPOPATCH_TOKEN_SHA256 ?? '').trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(tokenSha256)) {
+    console.error('[repopatch-mcp] REPOPATCH_TOKEN_SHA256 must be a 64-hex SHA-256 digest. Refusing to start.');
     process.exit(1);
   }
   const config = loadConfig();

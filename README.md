@@ -192,6 +192,7 @@ npm start   # http://0.0.0.0:39231/mcp
 | `REPOPATCH_ACCESS_TEAM_DOMAIN` | unset | Cloudflare Access team domain (set together with `REPOPATCH_ACCESS_AUD`) |
 | `REPOPATCH_ACCESS_AUD` | unset | Cloudflare Access application AUD |
 | `REPOPATCH_ACCESS_EMAILS` | empty | Optional comma-separated e-mail allow-list |
+| `REPOPATCH_OAUTH_ALLOWED_REDIRECT_URIS` | empty (refuse all OAuth) | Comma-separated exact OAuth `redirect_uri` allowlist bound by the operator |
 | `REPOPATCH_AUTH_SOCKET` | unset | Optional auth-mediation caller socket (zero-PAT container mode + wrapped store key) |
 | `REPOPATCH_WRAP_KEY_NAME` | unset | Auth-mediation wrap key name |
 | `REPOPATCH_MODULE_ITEMS` | empty | Comma-separated `owner=item` for auth-mediation module mode |

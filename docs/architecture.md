@@ -51,8 +51,8 @@ The only disk writes are the encrypted OAuth store (`<data>/oauth.enc`) and opti
 Identical to RepoPeek:
 - `POST /mcp` (Bearer, stateless Streamable HTTP), `GET`/`DELETE /mcp` (405), `GET /health` (open, `{"status":"ok","service":"repopatch-mcp"}`).
 - `/.well-known/oauth-protected-resource/mcp`, `/.well-known/oauth-authorization-server`, `/register`, `/authorize`, `/token`, `/revoke`.
-- `/authorize` uses Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`) when `REPOPATCH_ACCESS_TEAM_DOMAIN` + `REPOPATCH_ACCESS_AUD` are set (fail closed); otherwise shared token form checked against `REPOPATCH_TOKEN_SHA256`.
-- Encrypted OAuth store at `<data>/oauth.enc` (`RPT1` + iv + tag + AES-256-GCM ciphertext), key wrapped by auth-mediation (`aad: repopatch-mcp:store-key`) or `REPOPATCH_STORE_KEY`.
+- `/authorize` and `/register` accept only exact `redirect_uri` values listed in `REPOPATCH_OAUTH_ALLOWED_REDIRECT_URIS` (empty = fail closed, HTTP 403, no code minted). `/authorize` uses Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`) when `REPOPATCH_ACCESS_TEAM_DOMAIN` + `REPOPATCH_ACCESS_AUD` are set (fail closed); otherwise shared token form checked against `REPOPATCH_TOKEN_SHA256` on every authorization request (no permanent `client_id` bypass).
+- Encrypted OAuth store at `<data>/oauth.enc` (`RPT1` + iv + tag + AES-256-GCM ciphertext), key wrapped by auth-mediation (`aad: repopatch-mcp:store-key`) or `REPOPATCH_STORE_KEY`. Failed initial loads are never cached so recovery succeeds without restart.
 
 ## Safety defaults (named protections)
 
@@ -63,7 +63,7 @@ Identical to RepoPeek:
 | wrong-target access | `ALLOWED_REPOS` empty or unset refuses every repo; `owner/name` or `owner/*` (case-insensitive); repo/branch/path syntax validated before any API call |
 | secret exposure / tampering | secret path patterns (`.env`, `.env.*`, `*.pem`, `*.key`, `*secret*`, `id_rsa*`, `id_ed25519*`, `*.p12`, `*.pfx`, `credentials.json`, plus `REPOPATCH_SECRET_PATTERNS`) refused for `create`, `edit`, and `delete`; PAT never logged or included in errors; module mode keeps PAT outside container |
 | resource exhaustion / runaway commits | per-commit caps: `REPOPATCH_MAX_FILES_PER_COMMIT` (default 20), `REPOPATCH_MAX_FILE_BYTES` (default 512 KiB), `REPOPATCH_MAX_TOTAL_BYTES` (default 2 MiB) |
-| unauthenticated access | server refuses to start without `REPOPATCH_TOKEN_SHA256`; `/mcp` without valid Bearer returns 401 |
+| unauthenticated access | server refuses to start unless trimmed `REPOPATCH_TOKEN_SHA256` is 64 hex chars; `/mcp` without valid Bearer returns 401; `/authorize` & `/register` require `redirect_uri` in `REPOPATCH_OAUTH_ALLOWED_REDIRECT_URIS` (empty = fail closed) and token-form mode requires the token on every authorization |
 
 ## Configuration (environment)
 
@@ -81,6 +81,7 @@ Identical to RepoPeek:
 | `REPOPATCH_TOKEN_SHA256` | required | SHA-256 hex of the shared Bearer token |
 | `REPOPATCH_PUBLIC_URL` | `http://localhost:<PORT>` | public origin advertised in OAuth metadata |
 | `REPOPATCH_ACCESS_TEAM_DOMAIN`, `REPOPATCH_ACCESS_AUD`, `REPOPATCH_ACCESS_EMAILS` | unset | Cloudflare Access gate on `/authorize` |
+| `REPOPATCH_OAUTH_ALLOWED_REDIRECT_URIS` | empty (refuse all OAuth `/authorize` & `/register`) | comma-separated exact OAuth `redirect_uri` allowlist bound by the operator |
 | `REPOPATCH_AUTH_SOCKET` | unset | auth-mediation caller socket (OAuth store key wrap/unwrap + module-mode GitHub HTTP) |
 | `REPOPATCH_WRAP_KEY_NAME` | unset | auth-mediation wrap key name |
 | `REPOPATCH_STORE_KEY` | unset | base64 32-byte OAuth store key when no auth socket is used |
