@@ -1,0 +1,19 @@
+{
+  "title": "GitHub REST Client",
+  "owner": "Sin",
+  "botId": "bot-998a25a4",
+  "scope": "Allowlisted GitHub REST API client for reading files, creating branches, committing patches, and opening PRs via auth-mediation.",
+  "external": false,
+  "provides": [
+    "github-rest-client"
+  ],
+  "uses": [
+    {
+      "module": "utils",
+      "port": "encrypted-store-and-auth-client"
+    }
+  ],
+  "source": [
+    "src/github"
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "title": "Write-Scoped MCP Tools",
+  "owner": "Sin",
+  "botId": "bot-998a25a4",
+  "scope": "Branch-isolated MCP tool registration (list_repos, read_file, create_branch, apply_patch, create_pr).",
+  "external": false,
+  "provides": [
+    "mcp-tool-registration"
+  ],
+  "uses": [
+    {
+      "module": "patch",
+      "port": "unified-diff-engine"
+    },
+    {
+      "module": "github",
+      "port": "github-rest-client"
+    }
+  ],
+  "source": [
+    "src/tools"
+  ]
+}

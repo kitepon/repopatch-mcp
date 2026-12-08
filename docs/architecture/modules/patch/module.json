@@ -1,0 +1,14 @@
+{
+  "title": "Unified Diff Engine",
+  "owner": "Sin",
+  "botId": "bot-998a25a4",
+  "scope": "Unified diff parsing, validation, and in-memory file patch application.",
+  "external": false,
+  "provides": [
+    "unified-diff-engine"
+  ],
+  "uses": [],
+  "source": [
+    "src/patch"
+  ]
+}
