@@ -5,6 +5,9 @@ RepoPeek stays strictly read-only; RepoPatch handles targeted search-and-replace
 non-default branches, and pull request creation/updates via the GitHub REST / Git Data API. No local git clone is kept
 on disk. Every tool result is plain `type: "text"` content.
 
+### Contracted internal consumers
+- **`BellTeamMCP`** (`bellteam-mcp`): consumes `POST /mcp` (`create_branch`, `patch_files`, `create_pull_request`, `update_pull_request`; duplicate `list_repos` omitted in favor of RepoPeek) via static Bearer auth (`auth-mediation` item `http repopatch-mcp`). RepoPatch remains standalone with default-branch write refusal intact.
+
 ## Function diagram
 
 | Module | Public functions / classes | Called by | Calls |
