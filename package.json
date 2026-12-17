@@ -10,7 +10,7 @@
     "start": "node dist/server/http.js",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/patch/engine.test.ts src/tools/tools.test.ts src/server/http.test.ts src/utils/store-cipher.test.ts"
+    "test": "tsx --test src/patch/engine.test.ts src/tools/tools.test.ts src/server/http.test.ts src/utils/store-cipher.test.ts src/utils/auth-module.test.ts"
   },
   "keywords": [
     "mcp",
