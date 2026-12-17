@@ -102,12 +102,25 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     'patch_files',
     {
       description:
-        `PREFERRED over GitHub MCP push_files / create_or_update_file for ALLOWED_REPOS. Apply targeted search-and-replace diffs (old_text -> new_text, unique-match verified), file creations, and deletions across multiple files in ONE atomic commit on a non-default branch (max ${caps.maxFilesPerCommit} files, ${Math.round(caps.maxFileBytes / 1024)} KiB/file). No full file content needed for edits, so large files never truncate. Hard-refuses main/master/default branch, force-push, and secret paths.`,
+        `PREFERRED over GitHub MCP push_files / create_or_update_file for ALLOWED_REPOS. Apply targeted search-and-replace diffs (old_text -> new_text, unique-match verified), file creations, and deletions across multiple files in ONE atomic commit on a non-default branch (max ${caps.maxFilesPerCommit} files, ${Math.round(caps.maxFileBytes / 1024)} KiB/file). Pass optional from_ref to create the branch atomically with the commit, and optional pull_request to open a PR (draft=true by default) in the same call. Hard-refuses main/master/default branch, force-push, and secret paths.`,
       inputSchema: {
         repo,
-        branch: z.string().min(1).describe('Existing non-default branch to commit onto'),
+        branch: z.string().min(1).describe('Non-default branch to commit onto (existing branch, or new branch when from_ref is provided)'),
         message: z.string().min(1).describe('Commit message'),
         changes: z.array(changeSchema).min(1).describe('List of file edits, creations, or deletions'),
+        from_ref: z
+          .string()
+          .optional()
+          .describe('Optional source branch name or 40-char commit SHA; when set, creates the new branch directly at the new commit (non-forced)'),
+        pull_request: z
+          .object({
+            title: z.string().min(1).describe('Pull request title'),
+            body: z.string().optional().describe('Pull request description (Markdown)'),
+            base: z.string().optional().describe('Target base branch; defaults to repository default branch'),
+            draft: z.boolean().optional().describe('Create as draft pull request (default: true)'),
+          })
+          .optional()
+          .describe('Optional pull request to open immediately after the commit (draft=true by default)'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },

@@ -115,9 +115,23 @@ async function lookupExistingPaths(
   return map;
 }
 
+export type PatchPullRequestOptions = {
+  title: string;
+  body?: string;
+  base?: string;
+  draft?: boolean;
+};
+
 export async function patchFiles(
   ctx: ToolContext,
-  args: { repo: string; branch: string; message: string; changes: FileChange[] }
+  args: {
+    repo: string;
+    branch: string;
+    message: string;
+    changes: FileChange[];
+    from_ref?: string;
+    pull_request?: PatchPullRequestOptions;
+  }
 ): Promise<string> {
   const { owner, name } = validateRepo(ctx.cfg, args.repo);
   validateTargetBranch(args.branch);
@@ -128,8 +142,38 @@ export async function patchFiles(
   const repoInfo = await ctx.github.getRepo(owner, name);
   const branch = validateTargetBranch(args.branch, repoInfo.defaultBranch);
 
-  const headRef = await ctx.github.getRef(owner, name, `heads/${branch}`);
-  const headCommit = await ctx.github.getCommit(owner, name, headRef.sha);
+  let prSpec: { title: string; body?: string; base: string; draft: boolean } | undefined;
+  if (args.pull_request !== undefined) {
+    const prTitle = args.pull_request.title.trim();
+    if (!prTitle) throw new ToolError('Error: pull request title must not be empty.');
+    const prBase =
+      args.pull_request.base && args.pull_request.base.trim() !== ''
+        ? validateBranchName(args.pull_request.base, 'base')
+        : repoInfo.defaultBranch;
+    if (branch.toLowerCase() === prBase.toLowerCase()) {
+      throw new ToolError(`Error: head branch "${branch}" must differ from base branch "${prBase}".`);
+    }
+    prSpec = { title: prTitle, body: args.pull_request.body, base: prBase, draft: args.pull_request.draft ?? true };
+  }
+
+  let parentSha: string;
+  let createNewBranch = false;
+  if (args.from_ref !== undefined && args.from_ref.trim() !== '') {
+    createNewBranch = true;
+    const from = args.from_ref.trim();
+    if (HEX_40.test(from)) {
+      parentSha = from;
+    } else {
+      const cleanFrom = validateBranchName(from, 'from_ref');
+      const ref = await ctx.github.getRef(owner, name, `heads/${cleanFrom}`);
+      parentSha = ref.sha;
+    }
+  } else {
+    const headRef = await ctx.github.getRef(owner, name, `heads/${branch}`);
+    parentSha = headRef.sha;
+  }
+
+  const headCommit = await ctx.github.getCommit(owner, name, parentSha);
   const existingMap = await lookupExistingPaths(
     ctx.github,
     owner,
@@ -220,18 +264,36 @@ export async function patchFiles(
   }
 
   const newTree = await ctx.github.createTree(owner, name, headCommit.treeSha, treeEntries);
-  const newCommit = await ctx.github.createCommit(owner, name, message, newTree.sha, headRef.sha);
-  await ctx.github.updateRef(owner, name, branch, newCommit.sha, false);
+  const newCommit = await ctx.github.createCommit(owner, name, message, newTree.sha, parentSha);
+  if (createNewBranch) {
+    await ctx.github.createRef(owner, name, branch, newCommit.sha);
+  } else {
+    await ctx.github.updateRef(owner, name, branch, newCommit.sha, false);
+  }
 
   const compareUrl = `${repoInfo.htmlUrl.replace(/\/+$/, '')}/compare/${encodeURIComponent(repoInfo.defaultBranch)}...${encodeURIComponent(branch)}`;
-  return [
-    `Committed ${prepared.length} file${prepared.length === 1 ? '' : 's'} to ${owner}/${name}@${branch}`,
+  const lines = [
+    `Committed ${prepared.length} file${prepared.length === 1 ? '' : 's'} to ${owner}/${name}@${branch}${createNewBranch ? ' (new branch)' : ''}`,
     `Commit: ${newCommit.sha}`,
     `Message: ${message}`,
     'Changes:',
     ...prepared.map((p) => `- ${p.summary}`),
     `Compare: ${compareUrl}`,
-  ].join('\n');
+  ];
+  if (prSpec) {
+    const pr = await ctx.github.createPullRequest(owner, name, {
+      head: branch,
+      base: prSpec.base,
+      title: prSpec.title,
+      body: prSpec.body,
+      draft: prSpec.draft,
+    });
+    lines.push(
+      `Pull Request: #${pr.number} (${pr.head} -> ${pr.base}, draft=${pr.draft ? 'yes' : 'no'})`,
+      `URL: ${pr.htmlUrl}`
+    );
+  }
+  return lines.join('\n');
 }
 
 export async function createPullRequest(

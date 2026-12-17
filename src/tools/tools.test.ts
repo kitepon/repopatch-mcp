@@ -213,4 +213,46 @@ describe('RepoPatch tools', () => {
     assert.match(updated, /Updated pull request #42/);
     assert.match(updated, /Title: Updated title/);
   });
+
+  it('B8: patchFiles supports optional from_ref (single non-forced createRef) and pull_request (draft=true default)', async () => {
+    const { client, writes } = makeMockGitHub({
+      'a.ts': { content: Buffer.from('const a = 1;\n', 'utf8') },
+    });
+    const out = await patchFiles(
+      { cfg, github: client },
+      {
+        repo: 'kitepon/app',
+        branch: 'feat/one-shot',
+        from_ref: 'main',
+        message: 'One-shot commit and PR',
+        changes: [{ path: 'a.ts', action: 'edit', edits: [{ old_text: 'const a = 1;', new_text: 'const a = 2;' }] }],
+        pull_request: { title: 'One-shot PR', body: 'Body text' },
+      }
+    );
+    assert.match(out, /Committed 1 file to kitepon\/app@feat\/one-shot \(new branch\)/);
+    assert.match(out, /Pull Request: #42 \(feat\/one-shot -> main, draft=yes\)/);
+    assert.match(out, /URL: https:\/\/github\.com\/kitepon\/app\/pull\/42/);
+    assert.ok(writes.some((w) => w.op === 'createRef'));
+    assert.ok(!writes.some((w) => w.op === 'updateRef'));
+    assert.ok(writes.some((w) => w.op === 'createPullRequest'));
+
+    // Default branch is still refused before any write even when from_ref + pull_request are passed
+    const { client: c2, writes: w2 } = makeMockGitHub({ 'a.ts': { content: Buffer.from('x\n', 'utf8') } });
+    await assert.rejects(
+      () =>
+        patchFiles(
+          { cfg, github: c2 },
+          {
+            repo: 'kitepon/app',
+            branch: 'main',
+            from_ref: 'main',
+            message: 'nope',
+            changes: [{ path: 'a.ts', action: 'edit', edits: [{ old_text: 'x', new_text: 'y' }] }],
+            pull_request: { title: 'nope' },
+          }
+        ),
+      /protected branch/
+    );
+    assert.equal(w2.length, 0);
+  });
 });

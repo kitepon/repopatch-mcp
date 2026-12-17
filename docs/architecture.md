@@ -37,16 +37,16 @@ The only disk writes are the encrypted OAuth store (`<data>/oauth.enc`) and opti
 | 3 | `http.ts` | request | new stateless `McpServer` (with `SERVER_INSTRUCTIONS`) + `StreamableHTTPServerTransport` per request |
 | 4 | `register.ts` | tool name + zod-validated args | calls tool function; `ToolError` / `GitHubApiError` -> `{isError: true, content: [{type: "text"}]}` |
 | 5 | `engine.ts` | `repo`, `branch`, `changes[]` | allowlist check (`ALLOWED_REPOS`), branch syntax & `main`/`master` refusal, path syntax & secret-path refusal, duplicate-path & file/size cap checks |
-| 6 | `tools.ts` + `GitHubClient` | validated args | fetches repo metadata (`default_branch` hard-refusal check), branch HEAD, commit, tree, and target blobs |
+| 6 | `tools.ts` + `GitHubClient` | validated args | fetches repo metadata (`default_branch` hard-refusal check), optional `from_ref` base commit (or existing branch HEAD), commit, tree, and target blobs; validates optional `pull_request` title/base before any write |
 | 7 | `engine.ts` (`applyEdits`) | file text + `edits[]` | verifies each `old_text` matches **uniquely (exactly once)**; applies edits sequentially in memory; any failure aborts the entire batch before any write API call |
-| 8 | `GitHubClient` (Git Data API) | blobs, tree, commit, ref | `POST /git/blobs` -> `POST /git/trees` (with `base_tree`; `sha: null` for deletions) -> `POST /git/commits` -> `PATCH /git/refs/heads/<branch>` with **`force: false`** |
+| 8 | `GitHubClient` (Git Data API) | blobs, tree, commit, ref, optional PR | `POST /git/blobs` -> `POST /git/trees` (with `base_tree`; `sha: null` for deletions) -> `POST /git/commits` -> `POST /git/refs` (single non-forced branch creation when `from_ref` is given) or `PATCH /git/refs/heads/<branch>` with **`force: false`** -> optional `POST /pulls` (`draft: true` default) |
 | 9 | response | plain text | commit SHA, per-file summary, compare URL / PR number & URL |
 
 ### GitHub API transport (dual mode)
 
 | Mode | When used | Credential handling |
 |---|---|---|
-| Module mode | owner matches `REPOPATCH_MODULE_ITEMS` (`owner=item`) and `REPOPATCH_AUTH_SOCKET` is set | sends `{op: "http", name: item, method, path, headers, body?}` over Unix socket; auth-mediation module attaches the write-scoped fine-grained PAT (`Contents: Read and write`, `Pull requests: Read and write`). No PAT enters RepoPatch. |
+| Module mode | owner matches `REPOPATCH_MODULE_ITEMS` (`owner=item`) and `REPOPATCH_AUTH_SOCKET` is set | sends `{op: "http", name: item, method, path, headers, body?}` over Unix socket; auth-mediation module attaches the write-scoped fine-grained PAT (`Contents: Read and write`, `Pull requests: Read and write`). No PAT enters RepoPatch. Retries only when the request was never sent (`ENOENT`/`ECONNREFUSED`/pre-send timeout/`DOWN_MESSAGE`); timed-out non-idempotent writes (`POST`/`PATCH`/`PUT`) are never retried after send. |
 | Direct mode | owner not in `REPOPATCH_MODULE_ITEMS` | uses `GITHUB_TOKEN` env var via `fetch` against `GITHUB_API_BASE` (`https://api.github.com`). Missing token fails with a clear configuration error. |
 
 ### OAuth store & public HTTP surface

@@ -32,16 +32,31 @@ const DOWN_MESSAGE = 'The authentication module is not running.';
 
 class ModuleDown extends Error {}
 
+function isNonIdempotent(request: AuthRequest): boolean {
+  return request.op === 'http' && request.method !== 'GET';
+}
+
 function once(socketPath: string, request: AuthRequest, timeoutMs: number): Promise<Answer> {
   return new Promise((resolve, reject) => {
     const sock = connect(socketPath);
     let buf = '';
+    let sent = false;
     const fail = (err: Error) => {
       sock.destroy();
       reject(err);
     };
-    sock.setTimeout(timeoutMs, () => fail(new ModuleDown('auth module: timed out')));
-    sock.on('connect', () => sock.write(JSON.stringify(request) + '\n'));
+    sock.setTimeout(timeoutMs, () => {
+      // Never retry a non-idempotent HTTP write (POST/PATCH/PUT) after the request was already sent.
+      if (sent && isNonIdempotent(request)) {
+        fail(new Error('auth module: timed out after sending request'));
+      } else {
+        fail(new ModuleDown('auth module: timed out'));
+      }
+    });
+    sock.on('connect', () => {
+      sent = true;
+      sock.write(JSON.stringify(request) + '\n');
+    });
     sock.on('data', (chunk) => {
       buf += chunk.toString('utf8');
     });
