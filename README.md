@@ -21,7 +21,7 @@
 Built and maintained by [Quo](https://x.com/QLyun35332) at [kitepon.dev](https://kitepon.dev/en).
 
 > **Part of the [kitepon](https://kitepon.dev) GitHub MCP pair:**
-> **[RepoPeek](https://github.com/kitepon/repopeek-mcp)** (read-only, 5 tools) + **RepoPatch** (write-scoped diff commits & draft PRs, 5 tools — this repo).
+> **[RepoPeek](https://github.com/kitepon/repopeek-mcp)** (read-only, 10 tools on main) + **RepoPatch** (write-scoped diff commits & draft PRs, 5 tools — this repo).
 > Split read and write into two small, auditable servers so AI agents get read access everywhere and write access only when editing.
 
 ---
@@ -35,18 +35,18 @@ Built and maintained by [Quo](https://x.com/QLyun35332) at [kitepon.dev](https:/
 
 | Capability | Official GitHub MCP | RepoPeek + RepoPatch |
 |---|---|---|
-| Tool surface | ~50+ tools in one server | **5 read** (RepoPeek) + **5 write** (RepoPatch) |
+| Tool surface | ~50+ tools in one server | **10 read** (RepoPeek on main) + **5 write** (RepoPatch) |
 | Read / write token split | Shared token | **Strictly separated** (read-only PAT vs. write-scoped PAT) |
 | Large-file edits | Full-file `push_files` / `create_or_update_file` (truncates on LLM output limits) | **Server-side diff patching** (`old_text -> new_text`, atomic 1-commit push) |
 | Default-branch & force-push safety | Relies on prompt discipline / repo rules | **Hard-refused in server** (`main`/`master`/`default_branch`, `force: false`, secret-path blocks) |
-| Plain-text web connectors (Gemini, etc.) | Mixed `resource` / JSON blocks | **100% plain `type: "text"`** results |
+| Plain-text web connectors (Gemini, etc.) | Mixed `resource` / JSON blocks | **Plain `type: "text"`** results (image blocks only from RepoPeek's `read_image`) |
 
 ### How the pair fits together
 
 ```mermaid
 flowchart LR
   Client["AI Client (Gemini, Claude, Cursor, Codex)"]
-  Peek["RepoPeek (5 read tools)<br/>bare git · plain text"]
+  Peek["RepoPeek (10 read tools)<br/>bare git · plain text + read_image"]
   Patch["RepoPatch (5 write tools)<br/>branch · atomic diff · draft PR"]
   GH["GitHub (repos / Git Data API)"]
 

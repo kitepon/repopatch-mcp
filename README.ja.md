@@ -21,7 +21,7 @@
 [kitepon.dev](https://kitepon.dev/#systems)所属の[クオ](https://x.com/QLyun35332)が開発・運営しています。
 
 > **[kitepon](https://kitepon.dev) GitHub MCP ペアの片翼です:**
-> **[RepoPeek](https://github.com/kitepon/repopeek-mcp)**（読み取り専用・5ツール）＋ **RepoPatch**（差分コミット・Draft PR 用・5ツール／本リポジトリ）。
+> **[RepoPeek](https://github.com/kitepon/repopeek-mcp)**（読み取り専用・10ツール〔main〕）＋ **RepoPatch**（差分コミット・Draft PR 用・5ツール／本リポジトリ）。
 > 読み取りと書き込みを小さな2つのサーバーへ分離し、普段の AI セッションには読み取りだけ、編集時だけ書き込みを接続できます。
 
 ---
@@ -35,18 +35,18 @@
 
 | 項目 | 公式 GitHub MCP | RepoPeek + RepoPatch |
 |---|---|---|
-| ツール数 | 1サーバーに約50個以上 | **読み取り 5 個**（RepoPeek）＋ **書き込み 5 個**（RepoPatch） |
+| ツール数 | 1サーバーに約50個以上 | **読み取り 10 個**（RepoPeek・main）＋ **書き込み 5 個**（RepoPatch） |
 | 読み書きトークンの分離 | 共通トークン | **完全分離**（読み取り専用 PAT と書き込み用 PAT） |
 | 大容量ファイルの編集 | 全文送信の `push_files` / `create_or_update_file`（出力上限で途切れやすい） | **サーバー側差分パッチ**（`old_text -> new_text`、1コミット原子 push） |
 | デフォルトブランチ・強制 push 保護 | プロンプトや運用ルール頼み | **サーバー側でハード拒否**（`main`/`master`/`default_branch`、`force: false`、秘密パス拒否） |
-| Web コネクタ互換性（Gemini 等） | `resource` と JSON が混在 | **100% プレーン `type: "text"`** |
+| Web コネクタ互換性（Gemini 等） | `resource` と JSON が混在 | **プレーン `type: "text"`**（画像ブロックは RepoPeek の `read_image` のみ） |
 
 ### ペアの全体像
 
 ```mermaid
 flowchart LR
   Client["AI クライアント（Gemini / Claude / Cursor / Codex）"]
-  Peek["RepoPeek（読み取り 5 ツール）<br/>bare git · プレーンテキスト"]
+  Peek["RepoPeek（読み取り 10 ツール）<br/>bare git · プレーンテキスト + read_image"]
   Patch["RepoPatch（書き込み 5 ツール）<br/>ブランチ · 原子差分 · Draft PR"]
   GH["GitHub（リポジトリ / Git Data API）"]
 
