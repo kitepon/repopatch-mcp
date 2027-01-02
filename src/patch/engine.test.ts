@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadConfig } from '../config.js';
+import { DIAGRAM_FILE_EXT, loadConfig } from '../config.js';
 import {
   applyEdits,
   ToolError,
@@ -55,11 +55,13 @@ describe('validateBranchName & validateTargetBranch', () => {
 });
 
 describe('validatePath', () => {
-  it('accepts normal relative paths', () => {
+  it('accepts normal relative paths and terminal non-dot diagram files matching *secret*', () => {
     assert.equal(validatePath(cfg, 'src/server/http.ts'), 'src/server/http.ts');
+    assert.equal(validatePath(cfg, 'src/secret-request.machine.json'), 'src/secret-request.machine.json');
+    assert.equal(validatePath(cfg, 'docs/architecture/modules/secrets.c4'), 'docs/architecture/modules/secrets.c4');
   });
 
-  it('refuses traversal, absolute paths, and secret paths', () => {
+  it('refuses traversal, absolute paths, dot-prefixed diagrams, operator overrides, and secret paths', () => {
     for (const bad of [
       '/etc/passwd',
       '../outside',
@@ -70,10 +72,24 @@ describe('validatePath', () => {
       'certs/ca.pem',
       'my-secret-file.txt',
       'credentials.json',
+      '.secret.c4',
+      '.secret.machine.json',
+      'secrets/foo.machine.json',
+      'secret.c4/notes.txt',
+      '.env.secret.machine.json',
+      '.env.c4',
+      'id_rsa_secret.machine.json',
+      'id_ed25519.c4',
       'a\\b',
     ]) {
       assert.throws(() => validatePath(cfg, bad), ToolError, `expected reject for ${bad}`);
     }
+    assert.equal(DIAGRAM_FILE_EXT.test('.c4'), false);
+    assert.equal(DIAGRAM_FILE_EXT.test('.machine.json'), false);
+    assert.equal(DIAGRAM_FILE_EXT.test('.secret.c4'), false);
+    assert.equal(DIAGRAM_FILE_EXT.test('.secret.machine.json'), false);
+    const customCfg = loadConfig({ ALLOWED_REPOS: 'kitepon/*', REPOPATCH_SECRET_PATTERNS: '*custom*' });
+    assert.throws(() => validatePath(customCfg, 'src/custom-secret.machine.json'), ToolError);
   });
 });
 

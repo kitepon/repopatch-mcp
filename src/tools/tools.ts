@@ -2,7 +2,7 @@
  * Implementations of the 5 RepoPatch tools. Every result is plain text.
  */
 
-import type { Config } from '../config.js';
+import { DIAGRAM_FILE_EXT, hasPrivateKey, type Config } from '../config.js';
 import type { GitHubClient, NewTreeEntry, TreeEntry } from '../github/client.js';
 import {
   applyEdits,
@@ -196,6 +196,9 @@ export async function patchFiles(
       if (existing) {
         throw new ToolError(`Error: cannot create "${ch.path}" because it already exists on branch "${branch}". Use action="edit" instead.`);
       }
+      if (DIAGRAM_FILE_EXT.test(ch.path) && hasPrivateKey(ch.content)) {
+        throw new ToolError(`Error: "${ch.path}" contains private-key material and is refused.`);
+      }
       const buf = Buffer.from(ch.content, 'utf8');
       if (buf.length > ctx.cfg.caps.maxFileBytes) {
         throw new ToolError(`Error: file "${ch.path}" exceeds max size (${buf.length} > ${ctx.cfg.caps.maxFileBytes} bytes).`);
@@ -228,6 +231,9 @@ export async function patchFiles(
       }
       const original = blob.content.toString('utf8');
       const patched = applyEdits(ch.path, original, ch.edits);
+      if (DIAGRAM_FILE_EXT.test(ch.path) && (hasPrivateKey(original) || hasPrivateKey(patched.content))) {
+        throw new ToolError(`Error: "${ch.path}" contains private-key material and is refused.`);
+      }
       const buf = Buffer.from(patched.content, 'utf8');
       if (buf.length > ctx.cfg.caps.maxFileBytes) {
         throw new ToolError(

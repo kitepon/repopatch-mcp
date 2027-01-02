@@ -255,4 +255,76 @@ describe('RepoPatch tools', () => {
     );
     assert.equal(w2.length, 0);
   });
+
+  it('allows clean *secret* diagram create/edit/delete and blocks private-key material in .c4/.machine.json with zero writes', async () => {
+    const fakeKey = ['-----BEGIN RSA PRIVATE KEY-----', 'MIIEowIBAAKCAQEA1234567890abcdef', '-----END RSA PRIVATE KEY-----'].join('\n');
+    const { client, writes } = makeMockGitHub({
+      'src/secret-request.machine.json': { content: Buffer.from('{"id":"secret-req","initial":"idle"}\n', 'utf8') },
+      'docs/leaked-secret.c4': { content: Buffer.from(`model {\n  // ${fakeKey}\n}\n`, 'utf8') },
+    });
+
+    const ok = await patchFiles(
+      { cfg, github: client },
+      {
+        repo: 'kitepon/app',
+        branch: 'feat/diagrams',
+        message: 'Update clean diagram files',
+        changes: [
+          { path: 'src/secret-request.machine.json', action: 'edit', edits: [{ old_text: '"idle"', new_text: '"open"' }] },
+          { path: 'docs/architecture/modules/secrets.c4', action: 'create', content: 'model {}\n' },
+          { path: 'docs/leaked-secret.c4', action: 'delete' },
+        ],
+      }
+    );
+    assert.match(ok, /Committed 3 files/);
+    assert.ok(writes.length > 0);
+
+    const { client: c2, writes: w2 } = makeMockGitHub({
+      'src/secret-request.machine.json': { content: Buffer.from('{"id":"secret-req","initial":"idle"}\n', 'utf8') },
+      'docs/leaked-secret.c4': { content: Buffer.from(`model {\n  // ${fakeKey}\n}\n`, 'utf8') },
+    });
+    // create with key material
+    await assert.rejects(
+      () =>
+        patchFiles(
+          { cfg, github: c2 },
+          {
+            repo: 'kitepon/app',
+            branch: 'feat/fail-key',
+            message: 'nope',
+            changes: [{ path: 'src/new-secret.machine.json', action: 'create', content: fakeKey }],
+          }
+        ),
+      /private-key material/
+    );
+    // edit introducing key material
+    await assert.rejects(
+      () =>
+        patchFiles(
+          { cfg, github: c2 },
+          {
+            repo: 'kitepon/app',
+            branch: 'feat/fail-key',
+            message: 'nope',
+            changes: [{ path: 'src/secret-request.machine.json', action: 'edit', edits: [{ old_text: '"idle"', new_text: JSON.stringify(fakeKey) }] }],
+          }
+        ),
+      /private-key material/
+    );
+    // edit touching file whose original already has key material
+    await assert.rejects(
+      () =>
+        patchFiles(
+          { cfg, github: c2 },
+          {
+            repo: 'kitepon/app',
+            branch: 'feat/fail-key',
+            message: 'nope',
+            changes: [{ path: 'docs/leaked-secret.c4', action: 'edit', edits: [{ old_text: 'model {', new_text: 'model { // x' }] }],
+          }
+        ),
+      /private-key material/
+    );
+    assert.equal(w2.length, 0);
+  });
 });

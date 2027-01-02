@@ -22,9 +22,28 @@ export type Config = {
   /** GitHub REST API origin (default https://api.github.com). */
   githubApiBase: string;
   dataDir: string;
-  secretPatterns: RegExp[];
+  secretPatterns: SecretPatternRule[];
   caps: Caps;
 };
+
+export type SecretPatternRule = { regex: RegExp; exemptDiagramFile: boolean };
+
+/** Non-dot stem required (C6): blocks `.c4`, `.machine.json`, `.secret.c4`, `.secret.machine.json`. */
+export const DIAGRAM_FILE_EXT = /^(?!\.).+\.(?:c4|machine\.json)$/iu;
+
+export const ALWAYS_SECRET_PATTERNS = [
+  '.env',
+  '.env.*',
+  '*.pem',
+  '*.key',
+  'id_rsa*',
+  'id_ed25519*',
+  '*.p12',
+  '*.pfx',
+  'credentials.json',
+];
+
+export const KEYWORD_SECRET_PATTERNS = ['*secret*'];
 
 export const DEFAULT_SECRET_PATTERNS = [
   '.env',
@@ -38,6 +57,16 @@ export const DEFAULT_SECRET_PATTERNS = [
   '*.pfx',
   'credentials.json',
 ];
+
+// Aligned 1:1 with BellTeam src/member-secrets.mjs private-key content guard.
+const KEY_BREAK = String.raw`(?:\r?\n|(?:\\+r)?\\+n)[+\- ]?[ \t]*`;
+const PRIVATE_KEY_RE = new RegExp(
+  String.raw`-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[ \t]*(?:${KEY_BREAK}(?:[A-Za-z][A-Za-z0-9-]*: [^\r\n]*)?)*${KEY_BREAK}[A-Za-z0-9+/]{16,}`,
+  'u'
+);
+export function hasPrivateKey(text: string): boolean {
+  return PRIVATE_KEY_RE.test(text);
+}
 
 export const REPO_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\/[A-Za-z0-9._-]+$/;
 const OWNER_WILDCARD = /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\/\*$/;
@@ -89,7 +118,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     githubToken: env.GITHUB_TOKEN || undefined,
     githubApiBase,
     dataDir: resolve(env.REPOPATCH_DATA_DIR || './data'),
-    secretPatterns: [...DEFAULT_SECRET_PATTERNS, ...list(env.REPOPATCH_SECRET_PATTERNS)].map(globToRegExp),
+    secretPatterns: [
+      ...ALWAYS_SECRET_PATTERNS.map((g) => ({ regex: globToRegExp(g), exemptDiagramFile: false })),
+      ...KEYWORD_SECRET_PATTERNS.map((g) => ({ regex: globToRegExp(g), exemptDiagramFile: true })),
+      ...list(env.REPOPATCH_SECRET_PATTERNS).map((g) => ({ regex: globToRegExp(g), exemptDiagramFile: false })),
+    ],
     caps: {
       maxFilesPerCommit: int(env, 'REPOPATCH_MAX_FILES_PER_COMMIT', 20),
       maxFileBytes: int(env, 'REPOPATCH_MAX_FILE_BYTES', 512 * 1024),
@@ -105,7 +138,11 @@ export function matchesAllowlist(allowed: string[], name: string): string | unde
   return allowed.find((e) => e.toLowerCase() === lower) ?? allowed.find((e) => e.toLowerCase() === `${owner}/*`);
 }
 
-/** True when any path segment matches a secret pattern. */
-export function isSecretPath(patterns: RegExp[], path: string): boolean {
-  return path.split('/').some((seg) => seg !== '' && patterns.some((re) => re.test(seg)));
+/** True when any path segment matches a secret pattern (*secret* exempt only for terminal non-dot .c4/.machine.json files). */
+export function isSecretPath(patterns: readonly SecretPatternRule[], path: string, opts: { isDir?: boolean } = {}): boolean {
+  const segments = path.split('/').filter((seg) => seg !== '');
+  return segments.some((seg, i) => {
+    const isDiagramTerminal = !opts.isDir && i === segments.length - 1 && DIAGRAM_FILE_EXT.test(seg);
+    return patterns.some((rule) => rule.regex.test(seg) && !(rule.exemptDiagramFile && isDiagramTerminal));
+  });
 }
